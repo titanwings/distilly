@@ -312,6 +312,20 @@ def backup_current_artifacts(skill_dir: Path, version_name: str) -> None:
             shutil.copy2(src, version_dir / filename)
 
 
+def next_version(skill_dir: Path, current_version: str) -> str:
+    versions_dir = resolve_contained_child(skill_dir, "versions", "versions directory")
+    version_names = [current_version]
+    if versions_dir.exists():
+        version_names.extend(entry.name for entry in versions_dir.iterdir() if entry.is_dir())
+
+    latest = 1
+    for name in version_names:
+        match = re.fullmatch(r"v([0-9]+)(?:_.*)?", name)
+        if match:
+            latest = max(latest, int(match.group(1)))
+    return f"v{latest + 1}"
+
+
 SECTION_HEADING_RE = re.compile(r"^##\s+.+$", re.MULTILINE)
 
 
@@ -406,11 +420,7 @@ def update_skill(
     )
 
     current_version = meta.get("version", "v1")
-    try:
-        version_num = int(current_version.lstrip("v").split("_")[0]) + 1
-    except ValueError:
-        version_num = 2
-    new_version = f"v{version_num}"
+    new_version = next_version(skill_dir, current_version)
 
     backup_current_artifacts(skill_dir, current_version)
 
