@@ -627,6 +627,27 @@ class SkillWriterTest(unittest.TestCase):
 
 
 class VersionManagerTest(unittest.TestCase):
+    def test_updates_after_rollback_preserve_existing_version_history(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            skill_dir = skill_writer.create_skill(
+                Path(tmp_dir),
+                "zhangsan",
+                {"name": "Eulalie"},
+                "v1 work",
+                "v1 persona",
+            )
+            for version in range(2, 5):
+                skill_writer.update_skill(skill_dir, work_patch=f"v{version} work")
+            archived_work = skill_dir / "versions" / "v2" / "work.md"
+            original_work = archived_work.read_text(encoding="utf-8")
+
+            self.assertTrue(version_manager.rollback(skill_dir, "v1"))
+            first_update = skill_writer.update_skill(skill_dir, work_patch="new work")
+            second_update = skill_writer.update_skill(skill_dir, work_patch="more work")
+
+            self.assertEqual(archived_work.read_text(encoding="utf-8"), original_work)
+            self.assertEqual((first_update, second_update), ("v5", "v6"))
+
     def test_backup_and_rollback_include_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             base_dir = Path(tmp_dir) / "skills" / "colleague"
